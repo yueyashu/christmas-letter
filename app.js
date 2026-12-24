@@ -4,8 +4,9 @@ function notify(text){
  $('#toast').textContent=text;clearTimeout(noteTimer)
  noteTimer=setTimeout(()=>$('#toast').textContent='',3800)
 }
-function modal(title,html,wide=false){
- panel.classList.remove('read','sharing');panel.classList.toggle('wide',wide)
+function modal(title,html,wide=false,style=''){
+ panel.classList.remove('read','sharing','gesture-help');panel.classList.toggle('wide',wide)
+ if(style)panel.classList.add(style)
  content.innerHTML='<h2></h2>'+html+'<div role="alert" class="error"></div>'
  $('h2').textContent=title;panel.scrollTop=0
  if(!panel.open)panel.showModal()
@@ -53,8 +54,11 @@ $('#help').onclick=()=>modal('怎么玩',`<p><strong>轻触</strong>点击树身
  <p><strong>送信</strong>写好信，保存贺卡发给朋友。微信长按识别二维码就能拆信，每个人都能免费制作。</p>`)
 $('#gesture').onclick=()=>{
  if(hands.active)return hands.stop()
- modal('手势控制','<p>张开手掌放烟花，握拳聚回圣诞树。伸出食指左右移动，可以转动树。</p><p>首次需加载约 22 MB 的手势模型，摄像头画面只在本机识别。关闭手势或离开页面时会停止摄像头。如果微信无法开启摄像头，可从右上角选择在浏览器打开。</p><div class="actions"><button class="gold" id="allow">'+icon('Camera')+'开启摄像头</button></div>')
- $('#allow').onclick=()=>{closePanel();hands.start()}
+ modal('手势控制','<p>简易模式下，手掌放在画面中央。张开五指放烟花，握拳聚回圣诞树。完整模型就绪后，左右移动食指还能旋转树。</p><p>摄像头画面只在本机识别。微信无法开启时，可从右上角选择在浏览器打开。</p><p id="loadHands">开启后加载完整模型，首次约 10 MB</p><div class="actions"><button class="gold" id="allow">'+icon('Camera')+'开启摄像头</button></div>',false,'gesture-help')
+ // No camera access until the second tap. On data saver wait to fetch as well.
+ if(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&!navigator.connection?.saveData)hands.prepare()
+ panel.addEventListener('close',()=>{if(!hands.active)hands.stop()},{once:true})
+ $('#allow').onclick=()=>{hands.start();closePanel()}
 }
 let audio,loop
 $('#audio').onclick=async()=>{
