@@ -4,7 +4,13 @@ function notify(text){
  $('#toast').textContent=text;clearTimeout(noteTimer)
  noteTimer=setTimeout(()=>$('#toast').textContent='',3800)
 }
+const writeButton=$('#write')
+function restoreReply(){
+ if(writeButton.parentElement===panel)$('.tools').append(writeButton)
+}
+panel.addEventListener('close',restoreReply)
 function modal(title,html,wide=false,style=''){
+ restoreReply()
  panel.classList.remove('read','sharing','gesture-help');panel.classList.toggle('wide',wide)
  if(style)panel.classList.add(style)
  content.innerHTML='<h2></h2>'+html+'<div role="alert" class="error"></div>'
@@ -60,26 +66,24 @@ $('#gesture').onclick=()=>{
  panel.addEventListener('close',()=>{if(!hands.active)hands.stop()},{once:true})
  $('#allow').onclick=()=>{hands.start();closePanel()}
 }
-let audio,loop
-$('#audio').onclick=async()=>{
- const btn=$('#audio')
- if(audio){clearInterval(loop);audio.close();audio=null;btn.classList.remove('active');btn.setAttribute('aria-label','播放音乐');return}
- audio=new AudioContext()
- const melody=[67,72,72,74,72,71,69,69,69,74,74,76,74,72,71,67,67,76,76,77,76,74,72,69,67,69,74,71,72,0,0,0]
- let pos=0
- function play(){
-   const n=melody[pos++%melody.length]
-   if(!n)return
-   for(const k of [1,2,3]){
-     const tone=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
-     tone.frequency.value=440*2**((n-69)/12)*k
-     gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.082/k**2,now+.012)
-     gain.gain.exponentialRampToValueAtTime(.00001,now+1.36)
-     tone.connect(gain).connect(audio.destination);tone.start(now);tone.stop(now+1.4)
-   }
+// Leave the element sourceless until a shareable recording is supplied.
+function playSoundtrack(track){
+ if(!track?.getAttribute('src'))return
+ const triggers=['WeixinJSBridgeReady','click','touchend','keydown']
+ function disarm(){
+   for(const event of triggers)document.removeEventListener(event,attempt,true)
  }
- play();loop=setInterval(play,415);btn.classList.add('active');btn.setAttribute('aria-label','关闭音乐')
+ function attempt(){
+   if(document.hidden)return
+   track.play().then(disarm,err=>{
+     if(err.name!=='NotAllowedError'&&err.name!=='AbortError')disarm()
+   })
+ }
+ for(const event of triggers)document.addEventListener(event,attempt,true)
+ if(document.hidden)document.addEventListener('visibilitychange',attempt,{once:true})
+ else attempt()
 }
+playSoundtrack($('#soundtrack'))
 function stylePaper(p){
  const el=$('.paper'),[,base,tone,accent]=papers[p.paper]
  for(const [name,val] of Object.entries({base,tone,accent}))el.style.setProperty('--'+name,val)
@@ -124,11 +128,7 @@ function showLetter(data,preview){
  if(preview){$('#edit').onclick=editor;$('#send').onclick=prepare}
  else {
    $('#done').onclick=closePanel
-   if(incoming){
-     const write=document.createElement('button')
-     write.className='outline';write.textContent='我也写一封';write.onclick=editor
-     $('.actions').append(write)
-   }
+   if(incoming)panel.append(writeButton)
  }
 }
 function prepare(){
@@ -175,7 +175,7 @@ function prepare(){
    }
  }
 }
-$('#write').onclick=editor
+writeButton.onclick=editor
 $('#envelope').onclick=()=>tree.read(Array.from(incoming?.to||'圣诞快乐').slice(0,7).join(''))
 function init(){
  draft=recall('draft')||draft
@@ -184,7 +184,11 @@ function init(){
    incoming=readPayload(location.hash)
    changeScene(incoming.scene)
    $('#dedication').textContent=incoming.to?'致 '+Array.from(incoming.to).slice(0,12).join(''):'有一封圣诞来信等你打开'
-   $('#write').innerHTML=icon('Feather')+'我也写一封'
+   writeButton.id='reply'
+   writeButton.className='reply'
+   writeButton.innerHTML=icon('Feather')+'我也写一封'
+   $('.tools').append(writeButton)
+   $('nav').classList.add('receiving')
  }catch{
    $('#envelope').hidden=true
    modal('没能拆开这封信','<p>链接不完整或使用了旧版格式，请让朋友重新发送。也可以直接制作自己的圣诞树。</p><div class="actions"><button id="create" class="gold">自己制作</button></div>')
