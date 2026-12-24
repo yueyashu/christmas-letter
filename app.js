@@ -6,7 +6,7 @@ function notify(text){
 }
 const writeButton=$('#write'),musicButton=$('#musicToggle')
 function restoreTools(){
- if(musicButton.parentElement===panel)$('.tools').prepend(musicButton)
+ if(musicButton.parentElement===panel)$('header').append(musicButton)
  if(writeButton.parentElement===panel)$('.tools').append(writeButton)
 }
 panel.addEventListener('close',restoreTools)
@@ -127,7 +127,7 @@ function showLetter(data,preview){
 }
 async function prepare(){
  const data={...draft,scene:tree.scene,song:randomSong()}
- const base=new URL('./?s='+data.song,location.href).href
+ const base=new URL('./?v=letter9&s='+data.song,location.href).href
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:'
  modal('分享圣诞来信',`<div class="poster"></div>
    <p id="shareNote"></p>
