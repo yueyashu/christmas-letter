@@ -3,6 +3,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Christmas Letter · 圣诞来信</title><link rel="icon" href="data:,"><link rel="preload" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="./main.css">
+<link rel="preload" as="image" href="./midwinter.webp">
 </head><body>
 <canvas id="world" role="button" aria-label="绽放烟花" tabindex="0"></canvas>
 <header><div class="brand"><i data-icon="Snowflake"></i>Christmas Letter</div>
@@ -15,7 +16,7 @@
 <footer>
 <div id="hint" aria-live="polite">轻点放烟花  ·  左右滑动转一转</div>
 <nav>
-<button id="scene" class="chip"><i data-icon="Image"></i><span>星光森林</span><i data-icon="ChevronDown"></i></button>
+<button id="scene" class="chip"><i data-icon="Image"></i><span>雪原小屋</span><i data-icon="ChevronDown"></i></button>
 <button id="write" class="gold"><i data-icon="Feather"></i>写一封信</button>
 <button id="gesture" class="chip"><i data-icon="Hand"></i><span>开启手势</span></button>
 </nav>
@@ -24,6 +25,6 @@
 <dialog id="panel"><button class="close circle" aria-label="关闭"><i data-icon="X"></i></button><div id="content"></div></dialog>
 <div id="toast" role="status"></div>
 <script src="./vendor/icons.js"></script><script src="./vendor/qr.js"></script>
-<script src="./landscape.js"></script><script src="./tree.js"></script>
+<script src="./landscape.js?v=winter2"></script><script src="./tree.js?v=winter2"></script>
 <script src="./shared.js"></script><script src="./vendor/fflate.js"></script><script src="./card.js"></script><script src="./gestures.js"></script><script src="./app.js"></script>
 </body></html>

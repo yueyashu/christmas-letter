@@ -24,7 +24,7 @@ function glow(c,x,y,r,color,power=1) {
   g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00')
   c.save();c.globalAlpha*=power;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()
 }
-function landscape(w,h,id,ratio=1) {
+function paintedScene(w,h,id,ratio) {
   const c=surface(w,h,ratio), rand=randomSource(1716+id)
   const [night,mid,edge,ice,ink]=skies[id], base=h*.745, u=Math.min(w/920,h/750)
   function fill(top,bottom,stops) {
@@ -208,4 +208,94 @@ function landscape(w,h,id,ratio=1) {
   let v=c.createRadialGradient(w/2,h*.5,0,w/2,h*.5,Math.hypot(w,h)*.59)
   v.addColorStop(.36,night+'00');v.addColorStop(1,night+'8a');c.fillStyle=v;c.fillRect(0,0,w,h)
   return c.canvas
+}
+
+// Share just two downloads between the stage, scene picker and postage stamps.
+// A canvas already in use can be refreshed in place without restarting the tree.
+const nightPhotos=new Map()
+function landscape(w,h,id,ratio=1){
+  const name=id<2?'midwinter':'skyline'
+  if(!nightPhotos.has(name)){
+    const img=new Image()
+    img.decoding='async'
+    img.src='./'+name+'.webp'
+    nightPhotos.set(name,img)
+    img.addEventListener('error',()=>nightPhotos.delete(name),{once:true})
+  }
+  const img=nightPhotos.get(name),ready=img.complete&&img.naturalWidth
+  const canvas=ready?surface(w,h,ratio).canvas:paintedScene(w,h,id,ratio)
+  const paint=()=>paintNight(canvas.getContext('2d'),img,w,h,id)
+  if(ready)paint()
+  else img.addEventListener('load',paint,{once:true})
+  return canvas
+}
+function paintNight(c,img,w,h,id){
+  const cabin=id===1,forest=id===0,city=id>=2
+  const rand=randomSource(791+id)
+  const sw=city?img.naturalWidth/2:img.naturalWidth
+  const sh=city?Math.floor(img.naturalHeight/2):img.naturalHeight
+  const sx=city&&id%2?sw:0,sy=id>3?sh+1:0
+  // Anchor each skyline's landmark away from the tree. Extend dark sky and
+  // foreground on portrait displays instead of scaling the photo out of frame.
+  const dw=Math.max(w,h*(city?.85:forest?1.24:1.03))
+  const dh=Math.min(h,dw*sh/sw)
+  const anchor=[.20,.798,.89,.218,.46,.145][id]
+  const target=[.18,.906,.842,.145,.275,.158][id]
+  const left=Math.min(0,Math.max(w-dw,target*w-anchor*dw))
+  const top=(h-dh)*(city?.56:.515)
+  c.save()
+  c.fillStyle='#04132c';c.fillRect(0,0,w,h)
+  c.imageSmoothingQuality='high'
+  if(forest){
+    // Reflect only the treeline and snow, keeping the forest free of cabins.
+    const half=w*.55
+    c.drawImage(img,0,0,sw*half/dw,sh,0,top,half,dh)
+    c.save();c.translate(w,0);c.scale(-1,1)
+    c.drawImage(img,0,0,sw*(w-half)/dw,sh,0,top,w-half+.5,dh);c.restore()
+  }else{
+    c.drawImage(img,sx+2,sy+2,sw-4,sh-4,left,top,dw,dh)
+    // Extend just the foreground below the horizon on tall screens.
+    if(top>0){
+      const seam=.82
+      const ground=top+dh*seam
+      c.drawImage(img,sx+2,sy+2+(sh-4)*seam,sw-4,(sh-4)*(1-seam),left,ground,dw,h-ground)
+    }
+  }
+  function shade(y0,y1,stops){
+    const g=c.createLinearGradient(0,y0,0,y1)
+    for(const [v,col] of stops)g.addColorStop(v,col)
+    c.fillStyle=g;c.fillRect(0,y0,w,y1-y0)
+  }
+  const sky=forest?'#040e28':'#041029'
+  const feather=Math.min(1,top/h*7)
+  if(top>0){
+    shade(0,top+dh*(city?.19:.32),[[0,sky],[top/(top+dh*(city?.19:.32)),'#04132c'],[1,'#04132c00']])
+    if(forest)shade(top+dh*.8,h,[[0,'#04132c00'],[dh*.2/(h-top-dh*.8),'#04132c'],[1,'#04132c']])
+    for(let i=0;i<w*h/560;i++){
+      const x=rand()*w,y=rand()*(top+dh*.2)
+      c.globalAlpha=feather*rand()*.75
+      c.fillStyle=i%4?'#bcdcff':'#ffdfa2';c.beginPath();c.arc(x,y,.22+rand()**4*.9,0,tau);c.fill()
+    }
+    c.globalAlpha=1
+  }
+  if(forest){
+    c.fillStyle='#06123255';c.fillRect(0,0,w,h)
+    c.globalCompositeOperation='screen'
+    for(let j=0;j<2;j++)for(let x=0;x<w;x+=1){
+      const a=x/w*6.28+j*.55,y=h*(.31+.09*Math.sin(a)+.05*Math.cos(a*2.5)+j*.053)
+      const g=c.createLinearGradient(x,y-h*.24,x,y+h*.04)
+      const col=j?'#988bff':'#49ffc9'
+      g.addColorStop(0,col+'00');g.addColorStop(.8,col);g.addColorStop(1,col+'00')
+      c.fillStyle=g;c.globalAlpha=(.135+.025*Math.sin(a*23)+.02*rand())*(.8+.2*Math.sin(a*4));c.fillRect(x,y-h*.24,1,h*.28)
+    }
+    c.globalCompositeOperation='source-over';c.globalAlpha=1
+  }
+  if(city){c.fillStyle='#04133345';c.fillRect(0,0,w,h)}
+  if(cabin)glow(c,left+dw*.808,top+dh*.586,dh*.155,'#ffb044',.115)
+  // Keep the warm pools on the snow visible outside the central light cone.
+  const v=c.createRadialGradient(w*.5,h*.5,0,w*.5,h*.5,Math.hypot(w,h)*.59)
+  v.addColorStop(.37,'#020a1900');v.addColorStop(1,'#010819a9')
+  c.fillStyle=v;c.fillRect(0,0,w,h)
+  shade(0,h,[[0,'#01071872'],[.27,'#010c2000'],[.68,'#020e2605'],[.8,'#030e2544'],[1,'#020914dc']])
+  c.restore()
 }
