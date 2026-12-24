@@ -383,11 +383,18 @@ function trackHands(onGesture,notify,turn){
    const desktop=matchMedia('(hover: hover) and (pointer: fine)').matches
    if((wifi||desktop)&&navigator.mediaDevices?.getUserMedia){
      const initialVersion=version
-     setTimeout(()=>{
+     function warm(retries){
        if(version!==initialVersion||loading||model||document.hidden||location.hash||connection?.saveData||
           connection?.type==='cellular'||/^(slow-2g|2g|3g)$/.test(connection?.effectiveType))return
+       // Leave the connection to the soundtrack until the first audio buffer is ready.
+       const track=$('#soundtrack')
+       if(retries&&track&&!track.error&&track.readyState<3){
+         setTimeout(()=>warm(retries-1),750)
+         return
+       }
        prepare()
-     },1500)
+     }
+     setTimeout(()=>warm(6),1500)
    }
  }
  addEventListener('pagehide',stop)

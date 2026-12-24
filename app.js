@@ -65,7 +65,7 @@ $('#help').onclick=()=>{
  update()
  toggle.onclick=async()=>{
    if(music.paused){
-     try{await music.play()}catch{notify('请检查媒体音量或网络连接')}
+     try{if(music.error)music.load();await music.play()}catch{notify('请检查媒体音量或网络连接')}
    }else music.pause()
    update()
  }
@@ -77,39 +77,6 @@ $('#gesture').onclick=()=>{
  if(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&!navigator.connection?.saveData)hands.prepare()
  panel.addEventListener('close',()=>{if(!hands.active)hands.stop()},{once:true})
  $('#allow').onclick=()=>{hands.start();closePanel()}
-}
-function randomSong(){
- return 1+Math.floor(Math.random()*8)
-}
-function playSoundtrack(track){
- if(!track?.getAttribute('src'))return
- const triggers=['WeixinJSBridgeReady','click','touchend','keydown','pointerup']
- try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
- track.muted=false
- const hint=$('#hint'),original=hint.textContent
- const prompt='轻触画面听音乐  ·  点信封拆信'
- let started=false
- function disarm(){
-   if(hint.textContent===prompt)hint.textContent=original
-   started=true
-   for(const event of triggers)document.removeEventListener(event,attempt,true)
- }
- function attempt(){
-   if(started||document.hidden)return
-   track.play().then(disarm,err=>{
-     if(!started&&err.name==='NotAllowedError'&&hint.textContent===original)hint.textContent=prompt
-     if(err.name!=='NotAllowedError'&&err.name!=='AbortError')disarm()
-   })
- }
- for(const event of triggers)document.addEventListener(event,attempt,true)
- if(document.hidden)document.addEventListener('visibilitychange',attempt,{once:true})
- else attempt()
-}
-function startMusic(){
- const track=$('#soundtrack')
- const song=incoming?.song||randomSong()
- track.src='./song-0'+song+'.m4a'
- playSoundtrack(track)
 }
 function stylePaper(p){
  const el=$('.paper'),[,base,tone,accent]=papers[p.paper]
@@ -168,10 +135,9 @@ function showLetter(data,preview){
 }
 async function prepare(){
  const data={...draft,scene:tree.scene,song:randomSong()}
- const base=new URL('./',location.href).href
+ const base=new URL('./?s='+data.song,location.href).href
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:'
  modal('分享圣诞来信',`<div class="poster"></div>
-   ${data.art?'<label class="cover"><input type="checkbox" id="cover" checked>封面展示清晰插图 · 信内为压缩小图</label>':''}
    <p id="shareNote"></p>
    <input class="full" id="link" aria-label="来信链接" readonly>
    <div class="actions"><button class="outline" id="edit">修改</button><button id="copy" class="outline" disabled>复制链接</button>
@@ -190,7 +156,6 @@ async function prepare(){
    $('#copy').onclick=e=>copy(link,e.currentTarget)
    if(link.length>2900){
      save.hidden=true
-     if($('.cover'))$('.cover').hidden=true
      note.textContent='图片和正文超出一张二维码的容量，可复制链接或缩短正文。'
      return
    }
@@ -204,12 +169,8 @@ async function prepare(){
    note.textContent=local?'仅供本机预览，转发请用正式网址制作。':
      /MicroMessenger/i.test(navigator.userAgent)?'长按图片保存到相册，发送时请勾选原图。':
      /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1?'在分享菜单选择「存储图像」，也可长按贺卡保存。':'点击图片放大，发给朋友时请选择原图。'
-   function render(){
-     img.src=drawPoster(link,data,local,$('#cover')?.checked?picture:null)
-     setupSave(img,save)
-   }
-   if(picture)$('#cover').onchange=render
-   render()
+   img.src=drawPoster(link,data,local)
+   setupSave(img,save)
  }catch(e){
    if(!poster.isConnected)return
    note.textContent=''
@@ -239,4 +200,3 @@ function init(){
 }
 addEventListener('hashchange',()=>location.reload())
 init()
-startMusic()

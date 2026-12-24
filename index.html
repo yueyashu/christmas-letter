@@ -1,10 +1,29 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-elem 'self' blob:; connect-src 'self' blob: https://registry.npmmirror.com/@mediapipe/tasks-vision/1.4.0/files/ https://raw.githubusercontent.com/yueyashu/christmas-letter/main/vendor/hand.task https://fastly.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task https://cdn.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Christmas Letter · 圣诞来信</title><link rel="icon" href="data:,"><link rel="preload" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="./main.css?v=letter6">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-XSlqOnXzELcpEX8ufpdcPw695DLAluNQzReP4U6My10='; script-src-elem 'self' blob: 'sha256-XSlqOnXzELcpEX8ufpdcPw695DLAluNQzReP4U6My10='; connect-src 'self' blob: https://registry.npmmirror.com/@mediapipe/tasks-vision/1.4.0/files/ https://raw.githubusercontent.com/yueyashu/christmas-letter/main/vendor/hand.task https://fastly.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task https://cdn.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Christmas Letter · 圣诞来信</title><link rel="icon" href="data:,">
+<script defer fetchpriority="high" src="./vendor/fflate.js"></script>
+<script defer fetchpriority="high" src="./card.js?v=letter7"></script>
+<script defer fetchpriority="high" src="./music.js?v=letter7"></script>
+<link rel="preload" fetchpriority="low" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" as="style" href="./main.css?v=letter7">
 <link rel="preload" as="image" fetchpriority="low" href="./midwinter.webp">
 </head><body>
+<audio id="soundtrack" loop playsinline webkit-playsinline preload="auto"></audio>
+<script>
+// Start streaming directly from the HTML, before rendering the tree or decoding the letter.
+function randomSong(){return 1+Math.floor(Math.random()*8)}
+{
+ const track=document.getElementById('soundtrack')
+ const song=location.hash?new URLSearchParams(location.search).get('s'):randomSong()
+ if(/^[1-8]$/.test(song)){
+   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+   track.src='./song-0'+song+'.m4a'
+   track.play().catch(()=>{})
+ }
+}
+</script>
+<link rel="stylesheet" href="./main.css?v=letter7">
 <canvas id="world" role="button" aria-label="绽放烟花" tabindex="0"></canvas>
 <header><div class="brand"><i data-icon="Snowflake"></i>Christmas Letter</div>
 <div class="tools">
@@ -22,9 +41,8 @@
 </footer>
 <aside id="camera" hidden><video autoplay muted playsinline webkit-playsinline></video><span id="signal">寻找手掌…</span></aside>
 <dialog id="panel"><button class="close circle" aria-label="关闭"><i data-icon="X"></i></button><div id="content"></div></dialog>
-<audio id="soundtrack" loop playsinline webkit-playsinline preload="auto"></audio>
 <div id="toast" role="status"></div>
 <script defer src="./vendor/icons.js"></script><script defer src="./vendor/qr.js"></script>
 <script defer src="./landscape.js?v=winter2"></script><script defer src="./tree.js?v=winter2"></script>
-<script defer src="./shared.js"></script><script defer src="./vendor/fflate.js"></script><script defer src="./card.js?v=letter6"></script><script defer src="./gestures.js?v=fast4"></script><script defer src="./keepsake.js?v=letter6"></script><script defer src="./app.js?v=letter6"></script>
+<script defer src="./shared.js"></script><script defer src="./gestures.js?v=letter7"></script><script defer src="./keepsake.js?v=letter6"></script><script defer src="./app.js?v=letter7"></script>
 </body></html>
