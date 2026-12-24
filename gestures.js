@@ -6,17 +6,46 @@ const handFiles=[
  ['vision_wasm_internal.wasm',14754812,'f576c8eb51efd419e700b13c5802cfb9df1d150e1ada442a73eb1194bb2683e3'],
  ['hand.task',7819105,'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1']
 ]
-async function downloadHandFile(url,size,signal,progress,refresh){
+// One MiB blocks let a slow request switch routes without losing the other blocks.
+const blockSize=1024*1024
+const modelBlocks=[
+ '481a1c7d49ae6082c3657f70db34324960e840ad0c0915d865c92dcf389c3390',
+ '48fe1349b5d871f21f79268b1b0187cde02ae17bf83dc81681465d4edf637376',
+ '02003745bfec6e1d15fda690aa16fad032e35918244b3e1ac02e19cc7f440da1',
+ '61e6e8cffe9fde3f7e6f78abbc802f216e52f1962d48ee79c2b5049715398b93',
+ 'ae0c8ab964f91206d178fce13a059f7bdaf8fed2b6a760a5eafbeabe2989a9eb',
+ 'b1546156df957ed488ef90cf51d39528b52ed721923513742cc7a4b356a794b9',
+ '26f5268f4b23459b2351b613eb5d762cc734a6d023761587b409b5324c20e386',
+ '694766d1a4472672c2b2f9901bea00b1e30c30d2709a826cf3c59b20c81185a3'
+]
+async function verified(bytes,size,hash){
+ if(bytes.length!==size)throw Error('资源不完整')
+ const digest=await crypto.subtle.digest('SHA-256',bytes)
+ if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')!==hash)throw Error('文件版本不符')
+ return bytes
+}
+async function cachedBytes(cache,key,size,hash){
+ if(!cache)return
+ try{
+   const hit=await cache.match(key)
+   if(hit)return await verified(new Uint8Array(await hit.arrayBuffer()),size,hash)
+ }catch{await cache.delete(key).catch(()=>{})}
+}
+async function downloadHandFile(url,size,signal,progress,range,refresh){
  const abort=new AbortController()
  let timeout
  const cancel=()=>abort.abort()
- const reset=()=>{clearTimeout(timeout);timeout=setTimeout(cancel,20000)}
+ const reset=()=>{clearTimeout(timeout);timeout=setTimeout(cancel,15000)}
  signal.addEventListener('abort',cancel,{once:true})
  try{
-   signal.throwIfAborted?.()
+   if(signal.aborted)throw Error('取消')
    reset()
-   const response=await fetch(url,{signal:abort.signal,cache:refresh?'reload':'force-cache',priority:'high'})
-   if(!response.ok)throw Error('HTTP '+response.status)
+   const response=await fetch(url,{
+     signal:abort.signal,cache:range?'no-store':refresh?'reload':'force-cache',priority:'high',
+     credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
+     headers:range?{Range:range}:{}
+   })
+   if(response.status!==(range?206:200)){cancel();throw Error('HTTP '+response.status)}
    if(!response.body?.getReader)return new Uint8Array(await response.arrayBuffer())
    const reader=response.body.getReader(),data=new Uint8Array(size)
    let offset=0
@@ -34,43 +63,117 @@ async function downloadHandFile(url,size,signal,progress,refresh){
    signal.removeEventListener('abort',cancel)
  }
 }
+// Start the backup only on failure or low throughput. Never accept an unverified winner.
+function fastest(sources,signal,progress,delay){
+ return new Promise((resolve,reject)=>{
+   const group=new AbortController()
+   let next=0,pending=0,best=0,timer
+   function finish(){
+     clearTimeout(timer)
+     signal.removeEventListener('abort',cancel)
+     group.abort()
+   }
+   function cancel(){finish();reject(Error('取消'))}
+   function update(n){
+     if(!group.signal.aborted&&n>best){best=n;progress(n)}
+   }
+   function launch(){
+     if(group.signal.aborted||next===sources.length)return
+     const source=sources[next++]
+     pending++
+     source(group.signal,update).then(data=>{
+       finish();resolve(data)
+     },err=>{
+       pending--
+       if(group.signal.aborted)return
+       if(next<sources.length){clearTimeout(timer);launch()}
+       else if(!pending){finish();reject(err)}
+     })
+   }
+   if(signal.aborted)return cancel()
+   signal.addEventListener('abort',cancel,{once:true})
+   if(delay&&!navigator.connection?.saveData){
+     let previous=0
+     function check(){
+       // Recheck until a route falls below roughly 128 KiB/s.
+       if(best-previous<delay*130)return launch()
+       previous=best
+       timer=setTimeout(check,delay)
+     }
+     timer=setTimeout(check,delay)
+   }
+   launch()
+ })
+}
+function sourceFor(url,size,hash,range,refresh=false){
+ return async (signal,progress)=>verified(await downloadHandFile(url,size,signal,progress,range,refresh),size,hash)
+}
+async function loadBlocks(size,cache,key,signal,progress){
+ const data=new Uint8Array(size),counts=modelBlocks.map(()=>0)
+ const raw='https://raw.githubusercontent.com/yueyashu/christmas-letter/main/vendor/hand.task'
+ const edge='https://fastly.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task'
+ let preferred
+ async function load(i){
+   const hash=modelBlocks[i]
+   const start=i*blockSize,length=Math.min(blockSize,size-start)
+   const range='bytes='+start+'-'+(start+length-1)
+   const partKey=key+'&block='+i
+   function update(n){counts[i]=n;progress(counts.reduce((a,b)=>a+b,0))}
+   let block=await cachedBytes(cache,partKey,length,hash)
+   if(!block){
+     const primary=preferred||(i%2?edge:raw)
+     const routes=[primary,primary===raw?edge:raw]
+     const sources=routes.map(path=>async(s,p)=>{
+       const bytes=await sourceFor(path,length,hash,range)(s,p)
+       if(!s.aborted)preferred=path
+       return bytes
+     })
+     block=await fastest(sources,signal,update,2200)
+     if(cache)cache.put(partKey,new Response(block)).catch(()=>{})
+   }
+   data.set(block,start);update(length)
+ }
+ let index=0
+ async function worker(){
+   while(index<modelBlocks.length&&!signal.aborted)await load(index++)
+ }
+ await Promise.all(Array.from({length:6},worker))
+ return data
+}
 async function loadHandFiles(vendor,signal,report){
  let cache
  try{cache=await caches.open('christmas-letter-hand-v1')}catch{}
  const total=handFiles.reduce((n,f)=>n+f[1],0)
  const bytes=handFiles.map(()=>0)
+ const online=vendor.href==='https://yueyashu.github.io/christmas-letter/vendor/'
+ const mirror='https://registry.npmmirror.com/@mediapipe/tasks-vision/1.4.0/files/'
  return Promise.all(handFiles.map(async([name,size,hash],i)=>{
    const url=new URL(name,vendor).href,key=url+'?v='+hash
    function update(n){
      bytes[i]=n
      report(Math.min(99,Math.floor(100*bytes.reduce((a,b)=>a+b,0)/total)))
    }
-   async function valid(data){
-     if(data.length!==size)return false
-     const digest=await crypto.subtle.digest('SHA-256',data)
-     return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===hash
+   const hit=await cachedBytes(cache,key,size,hash)
+   if(hit){update(size);return hit}
+   const origin=sourceFor(url,size,hash)
+   let sources=[origin,sourceFor(url,size,hash,null,true)],delay=0
+   if(online&&name==='hand.task'){
+     sources=[
+       async(s,p)=>verified(await loadBlocks(size,cache,key,s,p),size,hash),
+       sourceFor('https://cdn.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task',size,hash),
+       origin
+     ]
+     delay=3000
+   }else if(online){
+     sources=[sourceFor(mirror+(name==='vision_bundle.js'?'':'wasm/')+name,size,hash),origin]
+     delay=2400
    }
-   if(cache)try{
-     const hit=await cache.match(key)
-     if(hit){
-       const data=new Uint8Array(await hit.arrayBuffer())
-       if(await valid(data)){update(size);return data}
-       await cache.delete(key)
-     }
-   }catch{}
-   for(let attempt=0;attempt<2;attempt++){
-     if(signal.aborted)throw Error('取消')
-     try{
-       const data=await downloadHandFile(url,size,signal,update,attempt>0)
-       if(!await valid(data))throw Error('文件版本不符')
-       update(size)
-       if(cache)cache.put(key,new Response(data)).catch(()=>{})
-       return data
-     }catch(e){
-       if(signal.aborted||attempt===1)throw e
-       update(0)
-     }
-   }
+   const data=await fastest(sources,signal,update,delay)
+   update(size)
+   if(cache)cache.put(key,new Response(data)).then(()=>{
+     if(online&&name==='hand.task')return Promise.all(modelBlocks.map((_,j)=>cache.delete(key+'&block='+j)))
+   }).catch(()=>{})
+   return data
  }))
 }
 async function createHandModel([bundle,loader,wasm,model]){
@@ -206,7 +309,11 @@ function trackHands(onGesture,notify,turn){
      if(hint)hint.textContent='手势已就绪'
      return Promise.resolve(model)
    }
-   if(loading)return loading
+   if(loading){
+     const hint=$('#loadHands')
+     if(hint)hint.textContent=loadStatus
+     return loading
+   }
    const request=controller=new AbortController()
    const status=text=>{
      if(controller!==request)return
@@ -264,6 +371,21 @@ function trackHands(onGesture,notify,turn){
    }catch(e){
      if(run!==version)return
      stop();notify(failure(e))
+   }
+ }
+ // Warm only the public tree on desktop or known Wi-Fi. No camera prompt,
+ // letter links, metered mobile networks or hidden tabs during warmup.
+ if(vendor.href==='https://yueyashu.github.io/christmas-letter/vendor/'&&!location.hash){
+   const connection=navigator.connection
+   const wifi=connection?.type==='wifi'||/NetType\/WIFI/i.test(navigator.userAgent)
+   const desktop=matchMedia('(hover: hover) and (pointer: fine)').matches
+   if((wifi||desktop)&&navigator.mediaDevices?.getUserMedia){
+     const initialVersion=version
+     setTimeout(()=>{
+       if(version!==initialVersion||loading||model||document.hidden||location.hash||connection?.saveData||
+          connection?.type==='cellular'||/^(slow-2g|2g|3g)$/.test(connection?.effectiveType))return
+       prepare()
+     },1500)
    }
  }
  addEventListener('pagehide',stop)
