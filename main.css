@@ -216,3 +216,13 @@ dialog.sharing{width:min(450px,95vw);padding:22px}
 @media(max-width:390px){dialog.sharing{padding:18px 13px}.sharing .actions button{font-size:15px;padding:9px 6px}}
 
 #camera{pointer-events:none;bottom:24%;font-size:13px}#camera video{width:clamp(110px,14vw,176px);max-height:25vh;object-fit:cover}#signal{max-width:176px}
+
+/* Keep camera status and permission help on the small UI font on slow links. */
+#panel.gesture-help, #panel.gesture-help h2, #panel.gesture-help p, #gesture, #camera, #toast {
+  font-family: Card, "Kaiti SC", KaiTi, system-ui, sans-serif;
+}
+#loadHands{color:var(--gold);font-size:15px}
+#signal{white-space:pre-line;line-height:1.4}
+#camera{width:clamp(118px,16vw,176px)}
+#camera video{width:100%;aspect-ratio:1;object-fit:cover}
+#camera #signal{font-size:12px;letter-spacing:0;padding:5px 2px}
