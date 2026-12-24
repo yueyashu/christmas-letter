@@ -2,13 +2,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-elem 'self' blob:; connect-src 'self' blob: https://registry.npmmirror.com/@mediapipe/tasks-vision/1.4.0/files/ https://raw.githubusercontent.com/yueyashu/christmas-letter/main/vendor/hand.task https://fastly.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task https://cdn.jsdelivr.net/gh/yueyashu/christmas-letter@main/vendor/hand.task; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Christmas Letter · 圣诞来信</title><link rel="icon" href="data:,"><link rel="preload" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="./main.css?v=fast1">
+<title>Christmas Letter · 圣诞来信</title><link rel="icon" href="data:,"><link rel="preload" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="./main.css?v=letter5">
 <link rel="preload" as="image" fetchpriority="low" href="./midwinter.webp">
 </head><body>
 <canvas id="world" role="button" aria-label="绽放烟花" tabindex="0"></canvas>
 <header><div class="brand"><i data-icon="Snowflake"></i>Christmas Letter</div>
 <div class="tools">
-<button id="audio" class="circle" aria-label="播放音乐"><i data-icon="Music2"></i></button>
 <button id="help" class="circle" aria-label="玩法说明"><i data-icon="CircleHelp"></i></button>
 </div></header>
 <div class="headline"><h1>Merry Christmas</h1><div class="dedication" id="dedication">愿你岁岁欢喜，年年平安</div></div>
@@ -23,8 +22,9 @@
 </footer>
 <aside id="camera" hidden><video autoplay muted playsinline webkit-playsinline></video><span id="signal">寻找手掌…</span></aside>
 <dialog id="panel"><button class="close circle" aria-label="关闭"><i data-icon="X"></i></button><div id="content"></div></dialog>
+<audio id="soundtrack" loop playsinline preload="none"></audio>
 <div id="toast" role="status"></div>
 <script defer src="./vendor/icons.js"></script><script defer src="./vendor/qr.js"></script>
 <script defer src="./landscape.js?v=winter2"></script><script defer src="./tree.js?v=winter2"></script>
-<script defer src="./shared.js"></script><script defer src="./vendor/fflate.js"></script><script defer src="./card.js"></script><script defer src="./gestures.js?v=fast4"></script><script defer src="./app.js?v=fast1"></script>
+<script defer src="./shared.js"></script><script defer src="./vendor/fflate.js"></script><script defer src="./card.js"></script><script defer src="./gestures.js?v=fast4"></script><script defer src="./app.js?v=letter5"></script>
 </body></html>
