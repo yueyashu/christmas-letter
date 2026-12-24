@@ -315,3 +315,8 @@ dialog.read>#musicToggle{position:absolute;left:5px;top:0;width:34px;height:34px
 @media(max-width:420px){.brand{font-size:19px}.tools{gap:5px}}
 @media(max-width:380px){.brand svg{display:none}.brand{font-size:18px}.tools .reply{padding:0 8px}}
 @media(max-width:345px){.brand{font-size:16px}.tools{gap:4px}}
+/* Only while the browser needs a tap or the network has stalled. */
+#listen{pointer-events:auto;margin:0 auto 1.6vh;min-height:42px;padding:0 20px;gap:8px;border:1px solid #ffe3a59c;border-radius:30px;background:#112849ed;color:var(--gold);font-size:16px;box-shadow:0 2px 18px #08162e88;letter-spacing:1px}
+#listen svg{width:14px;height:14px}
+#listen:not([hidden])+#hint{display:none}
+@media(max-height:520px){#listen{min-height:34px;font-size:14px}}
