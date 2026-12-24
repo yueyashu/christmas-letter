@@ -226,3 +226,21 @@ dialog.sharing{width:min(450px,95vw);padding:22px}
 #camera{width:clamp(118px,16vw,176px)}
 #camera video{width:100%;aspect-ratio:1;object-fit:cover}
 #camera #signal{font-size:12px;letter-spacing:0;padding:5px 2px}
+
+/* A single compact reply action follows the recipient into the open letter. */
+.reply{height:36px;padding:0 14px;gap:6px;border-radius:22px;border:1px solid #ffdf9c85;color:var(--cream);font:normal 14px/1 var(--hand);background:#132443ad;box-shadow:0 2px 9px #07142c25}
+.reply svg{width:16px;height:16px;color:var(--gold)}
+.reply:hover{background:#293f60;border-color:var(--gold)}
+nav.receiving{width:fit-content;max-width:94vw}
+nav.receiving .chip{flex:none;min-width:clamp(114px,30vw,142px)}
+dialog.read:has(>.reply){padding-top:44px}
+dialog.read>.reply{position:absolute;top:0;right:44px;background:#1b3152}
+@media(max-width:570px){
+ .reply{height:34px;padding:0 11px;gap:5px;font-size:13px}
+ .reply svg{width:14px;height:14px}
+ dialog.read>.reply{right:42px}
+}
+@media(max-width:365px){
+ .tools .reply{padding:0 9px;font-size:12px}
+ .tools .reply svg{display:none}
+}
