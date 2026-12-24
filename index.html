@@ -5,8 +5,8 @@
 <title>Christmas Letter · 圣诞来信</title><link rel="icon" href="data:,">
 <script defer fetchpriority="high" src="./vendor/fflate.js"></script>
 <script defer fetchpriority="high" src="./card.js?v=letter7"></script>
-<script defer fetchpriority="high" src="./music.js?v=letter7"></script>
-<link rel="preload" fetchpriority="low" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" as="style" href="./main.css?v=letter7">
+<script defer fetchpriority="high" src="./music.js?v=letter8"></script>
+<link rel="preload" fetchpriority="low" href="./vendor/XiaolaiCard.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" as="style" href="./main.css?v=letter8">
 <link rel="preload" as="image" fetchpriority="low" href="./midwinter.webp">
 </head><body>
 <audio id="soundtrack" loop playsinline webkit-playsinline preload="auto"></audio>
@@ -23,10 +23,16 @@ function randomSong(){return 1+Math.floor(Math.random()*8)}
  }
 }
 </script>
-<link rel="stylesheet" href="./main.css?v=letter7">
+<link rel="stylesheet" href="./main.css?v=letter8">
 <canvas id="world" role="button" aria-label="绽放烟花" tabindex="0"></canvas>
 <header><div class="brand"><i data-icon="Snowflake"></i>Christmas Letter</div>
 <div class="tools">
+<button type="button" id="musicToggle" class="circle" data-state="loading" aria-label="正在加载音乐，点击暂停">
+ <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path d="M8 5.4 20.5 3v13.1a3.6 3 0 1 1-2-2.7V8L10 9.65v8.45a3.6 3 0 1 1-2-2.7Z"/>
+  <path class="silent" d="m3 3 18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+ </svg>
+</button>
 <button id="help" class="circle" aria-label="玩法说明"><i data-icon="CircleHelp"></i></button>
 </div></header>
 <div class="headline"><h1>Merry Christmas</h1><div class="dedication" id="dedication">愿你岁岁欢喜，年年平安</div></div>
@@ -44,5 +50,5 @@ function randomSong(){return 1+Math.floor(Math.random()*8)}
 <div id="toast" role="status"></div>
 <script defer src="./vendor/icons.js"></script><script defer src="./vendor/qr.js"></script>
 <script defer src="./landscape.js?v=winter2"></script><script defer src="./tree.js?v=winter2"></script>
-<script defer src="./shared.js"></script><script defer src="./gestures.js?v=letter7"></script><script defer src="./keepsake.js?v=letter6"></script><script defer src="./app.js?v=letter7"></script>
+<script defer src="./shared.js"></script><script defer src="./gestures.js?v=letter7"></script><script defer src="./keepsake.js?v=letter6"></script><script defer src="./app.js?v=letter8"></script>
 </body></html>

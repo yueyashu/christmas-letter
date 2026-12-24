@@ -290,3 +290,20 @@ dialog.read>.reply{position:absolute;top:0;right:44px;background:#1b3152}
 .sharing:not(.enlarged) .poster img{width:auto;max-width:100%;max-height:clamp(205px,calc(89dvh - 278px),570px)}
 .sharing.enlarged .poster img{max-height:calc(95dvh - 116px)}
 .sharing.enlarged #shareNote{font-size:14px}
+
+/* The same player follows the reader into the letter. */
+#musicToggle{position:relative;flex:none;color:var(--cream);isolation:isolate}
+#musicToggle svg{width:55%;height:55%;overflow:visible}
+#musicToggle .silent{display:none;filter:drop-shadow(0 1.5px #132747) drop-shadow(0 -1px #132747)}
+#musicToggle[data-state=paused] .silent,#musicToggle[data-state=error] .silent{display:block}
+#musicToggle[data-state=playing]{color:var(--gold);border-color:#ffdb8fa6;background:#32283c80;box-shadow:inset 0 0 13px #ffda771f}
+#musicToggle[data-state=playing] svg{filter:drop-shadow(0 0 4px #ffce7199)}
+#musicToggle[data-state=playing]::after,#musicToggle[data-state=loading]::after{content:"";position:absolute;inset:-1px;border-radius:50%;animation:record 6s linear infinite;background:radial-gradient(circle at 50% 2px,#fff1bc 1.6px,transparent 2.6px)}
+#musicToggle[data-state=loading]::after{animation-duration:1s;background:none;border:2px solid transparent;border-top-color:var(--gold)}
+#musicToggle[data-state=error]{color:#ffc4b7}
+@keyframes record{to{transform:rotate(360deg)}}
+dialog.read{padding-top:44px}
+dialog.read>#musicToggle{position:absolute;left:5px;top:0;width:34px;height:34px;background-color:#192e50}
+@media(max-width:420px){.brand{font-size:19px}.tools{gap:5px}}
+@media(max-width:380px){.brand svg{display:none}.brand{font-size:18px}.tools .reply{padding:0 8px}}
+@media(max-width:345px){.brand{font-size:16px}.tools{gap:4px}}

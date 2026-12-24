@@ -4,13 +4,14 @@ function notify(text){
  $('#toast').textContent=text;clearTimeout(noteTimer)
  noteTimer=setTimeout(()=>$('#toast').textContent='',3800)
 }
-const writeButton=$('#write')
-function restoreReply(){
+const writeButton=$('#write'),musicButton=$('#musicToggle')
+function restoreTools(){
+ if(musicButton.parentElement===panel)$('.tools').prepend(musicButton)
  if(writeButton.parentElement===panel)$('.tools').append(writeButton)
 }
-panel.addEventListener('close',restoreReply)
+panel.addEventListener('close',restoreTools)
 function modal(title,html,wide=false,style=''){
- restoreReply()
+ restoreTools()
  panel.classList.remove('read','sharing','gesture-help','sketching','enlarged');panel.classList.toggle('wide',wide)
  if(style)panel.classList.add(style)
  content.innerHTML='<h2></h2>'+html+'<div role="alert" class="error"></div>'
@@ -58,17 +59,7 @@ $('#help').onclick=()=>{
  modal('怎么玩',`<p><strong>轻触</strong>点击树身放烟花，再点一次聚回树。左右拖动可以旋转。</p>
  <p><strong>手势</strong>开启摄像头后，张开手掌放烟花，握拳让粒子聚回树。</p>
  <p><strong>来信</strong>点树旁的信封拆信。写信前可以切换场景，对方打开链接就能看到你选的风景。</p>
- <p><strong>送信</strong>写好信，保存贺卡发给朋友。微信长按识别二维码就能拆信，每个人都能免费制作。</p>
- <div class="actions"><button class="outline" id="musicToggle"></button></div>`)
- const music=$('#soundtrack'),toggle=$('#musicToggle')
- const update=()=>{toggle.textContent=music.paused?'播放背景音乐':'暂停背景音乐'}
- update()
- toggle.onclick=async()=>{
-   if(music.paused){
-     try{if(music.error)music.load();await music.play()}catch{notify('请检查媒体音量或网络连接')}
-   }else music.pause()
-   update()
- }
+ <p><strong>送信</strong>写好信，保存贺卡发给朋友。微信长按识别二维码就能拆信，每个人都能免费制作。</p>`)
 }
 $('#gesture').onclick=()=>{
  if(hands.active)return hands.stop()
@@ -114,6 +105,7 @@ function showLetter(data,preview){
  modal(preview?'信件预览':incoming?'一封给你的信':'圣诞来信',`<article class="paper"><div class="ornament">Merry Christmas</div><div id="salute"></div><div class="message"></div><div class="signature"></div></article>
  <div class="actions">${preview?'<button class="outline" id="edit">返回修改</button><button id="send" class="gold">生成贺卡</button>':'<button id="done" class="gold">收好这封信</button>'}</div>`,true)
  panel.classList.add('read')
+ panel.append(musicButton)
  const stamp=landscape(155,176,preview?tree.scene:(data.scene??1))
  stamp.className='stamp'
  const edge=document.createElement('div');edge.className='postmark';edge.append(stamp);$('.paper').append(edge)
