@@ -64,7 +64,7 @@ async function downloadHandFile(url,size,signal,progress,range,refresh){
  }
 }
 // Start the backup only on failure or low throughput. Never accept an unverified winner.
-function fastest(sources,signal,progress,delay){
+function fastest(sources,signal,progress,delay,size=0){
  return new Promise((resolve,reject)=>{
    const group=new AbortController()
    let next=0,pending=0,best=0,timer
@@ -95,8 +95,10 @@ function fastest(sources,signal,progress,delay){
    if(delay&&!navigator.connection?.saveData){
      let previous=0
      function check(){
-       // Recheck until a route falls below roughly 128 KiB/s.
-       if(best-previous<delay*130)return launch()
+       // Start a backup if at this rate more than 8 seconds remain.
+       // Streaming WASM can still be far too slow even with steady progress.
+       const received=best-previous
+       if(received<delay*130||(size-best)*delay>received*8000)return launch()
        previous=best
        timer=setTimeout(check,delay)
      }
@@ -168,7 +170,7 @@ async function loadHandFiles(vendor,signal,report){
      sources=[sourceFor(mirror+(name==='vision_bundle.js'?'':'wasm/')+name,size,hash),origin]
      delay=2400
    }
-   const data=await fastest(sources,signal,update,delay)
+   const data=await fastest(sources,signal,update,delay,size)
    update(size)
    if(cache)cache.put(key,new Response(data)).then(()=>{
      if(online&&name==='hand.task')return Promise.all(modelBlocks.map((_,j)=>cache.delete(key+'&block='+j)))
