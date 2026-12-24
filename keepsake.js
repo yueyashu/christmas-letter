@@ -22,11 +22,12 @@ async function choosePicture(file){
  const url=URL.createObjectURL(file)
  try{
    const img=await loadPicture(url)
-   const ratio=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight))
+   const ratio=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight))
    const c=surface(Math.max(1,Math.round(img.naturalWidth*ratio)),Math.max(1,Math.round(img.naturalHeight*ratio)))
    c.fillStyle='#fff7e7';c.fillRect(0,0,c.canvas.width,c.canvas.height)
+   c.imageSmoothingQuality='high'
    c.drawImage(img,0,0,c.canvas.width,c.canvas.height)
-   return c.canvas.toDataURL('image/jpeg',.88)
+   return c.canvas.toDataURL('image/jpeg',.94)
  }finally{URL.revokeObjectURL(url)}
 }
 function setupArt(draft,save,back){
@@ -144,58 +145,60 @@ async function openSketch(photo,original,back,apply){
    if(!base&&!overlay.getImageData(0,0,w,h).data.some((v,i)=>i%4===3&&v)){
      $('.error').textContent='画几笔再放入信中吧';return
    }
-   const art=strokes.length?canvas.toDataURL(base?'image/jpeg':'image/png',.9):photo
+   const art=strokes.length?canvas.toDataURL(base?'image/jpeg':'image/png',.94):photo
    apply({art,photo:photo||'',strokes});back()
  }
  replay()
 }
 
-// Budget for the whole URL including the host, message, and QR error correction.
+// A QR holds only a few kilobytes. Prefer the largest legible thumbnail
+// within the actual link budget, retaining medium error correction when possible.
 function illustratedLink(data,base,picture){
  if(!picture)return letterURL(data,base)
  let smallest=''
- for(const side of [256,192,152,128,104,88,72,60,48,36]){
+ for(const side of [640,480,384,320,256,224,192,176,160,144,128,112,96,84,72,60,48,36]){
    const ratio=Math.min(1,side/Math.max(picture.width,picture.height))
    const c=surface(Math.max(1,Math.round(picture.width*ratio)),Math.max(1,Math.round(picture.height*ratio)))
    c.imageSmoothingQuality='high'
    c.drawImage(picture,0,0,c.canvas.width,c.canvas.height)
-   for(const quality of [.66,.38,.19]){
+   for(const quality of [.84,.63,.46,.32,.24]){
      let art=c.canvas.toDataURL('image/webp',quality)
      if(!art.startsWith('data:image/webp;'))art=c.canvas.toDataURL('image/jpeg',quality)
+     if(art.length>4200){if(quality===.84&&art.length>25000)break;continue}
      const link=letterURL({...data,art},base)
-     if(link.length<=1820)return link
+     if(link.length<=2260)return link
      if(!smallest||link.length<smallest.length)smallest=link
    }
-   if(side<=104&&smallest.length<=2220)return smallest
+   if(side<=128&&smallest&&smallest.length<=2840)return smallest
  }
  return smallest
 }
-function imageFile(src){
+function imageFile(src,filename){
  const bytes=Uint8Array.from(atob(src.split(',')[1]),ch=>ch.charCodeAt(0))
- return new File([bytes],'圣诞来信.png',{type:'image/png'})
+ return new File([bytes],filename,{type:'image/png'})
 }
-function setupSave(img,save){
+function setupSave(img,save,filename='圣诞来信.png'){
  const mobile=/iPhone|iPod|iPad|Android|MicroMessenger/i.test(navigator.userAgent)||navigator.maxTouchPoints>1
  let file,canShare=false
  if(mobile&&navigator.share&&navigator.canShare)try{
-   file=imageFile(img.src)
+   file=imageFile(img.src,filename)
    canShare=navigator.canShare({files:[file]})
  }catch{}
- const note=$('#shareNote')
+ const note=$('#shareNote'),label=mobile?'保存到相册':save.textContent
  function zoom(){
    const panel=$('#panel')
    panel.classList.toggle('enlarged')
    if(panel.classList.contains('enlarged')){
      save.textContent='返回'
-     note.textContent='长按上方贺卡，选择「保存图片」或「添加到照片」'
+     note.textContent='长按上方图片，选择「保存图片」或「添加到照片」'
    }else{
-     save.textContent=mobile?'保存到相册':'保存贺卡'
+     save.textContent=label
      note.textContent=hint
    }
  }
  const hint=note.textContent
  img.onclick=zoom
- save.textContent=mobile?'保存到相册':'保存贺卡'
+ save.textContent=label
  save.onclick=async()=>{
    if($('#panel').classList.contains('enlarged'))return zoom()
    if(mobile){
@@ -204,9 +207,111 @@ function setupSave(img,save){
      catch(err){if(err.name!=='AbortError'&&img.isConnected)zoom()}
    }else{
      const a=document.createElement('a')
-     a.href=img.src;a.download='圣诞来信.png'
+     a.href=img.src;a.download=filename
      document.body.append(a);a.click();a.remove()
    }
  }
  save.disabled=false
+}
+
+function letterPicture(data){
+ const frame=document.createElement('figure')
+ frame.className='artFrame'
+ frame.innerHTML='<button type="button" aria-label="放大查看插图"><img class="letterArt" alt="随信插图"></button><small></small>'
+ const img=frame.querySelector('img'),caption=frame.querySelector('small')
+ img.src=data.art
+ frame.querySelector('button').onclick=()=>{
+   const box=document.createElement('dialog')
+   box.className='lightbox'
+   box.setAttribute('aria-label','查看插图')
+   box.innerHTML='<div class="photoView"><img alt="随信插图"></div><button type="button" class="circle closePhoto" aria-label="返回信件">'+icon('X')+'</button>'
+   const view=box.querySelector('.photoView'),full=view.querySelector('img')
+   full.src=img.src
+   full.onclick=e=>{
+     const rect=full.getBoundingClientRect()
+     if(view.classList.toggle('zoomed')){
+       view.scrollLeft=(e.clientX-rect.left)/rect.width*full.clientWidth-view.clientWidth/2
+       view.scrollTop=(e.clientY-rect.top)/rect.height*full.clientHeight-view.clientHeight/2
+     }
+   }
+   view.onclick=e=>{if(e.target===view)box.close()}
+   box.querySelector('button').onclick=()=>box.close()
+   box.onclose=()=>box.remove()
+   document.body.append(box)
+   box.showModal()
+ }
+ caption.textContent='轻点放大'
+ return frame
+}
+
+// Separate, local-only letter for sending as an original image when offline.
+async function savePaper(data){
+ const src=await loadPicture(data.art)
+ const [,base,tone,accent]=papers[data.paper]
+ // The QR dialog has no .paper element. Resolve the selected CSS font in either dialog.
+ const sample=document.createElement('span')
+ sample.style.fontFamily=fonts[data.font][1]
+ sample.hidden=true
+ panel.append(sample)
+ const family=getComputedStyle(sample).fontFamily
+ sample.remove()
+ const weight=data.bold?'700':'400'
+ const wrap=(ctx,text,max)=>{
+   const lines=[]
+   for(const para of text.split('\n')){
+     let row=''
+     for(const ch of para){
+       if(ctx.measureText(row+ch).width>max&&row){lines.push(row);row=''}
+       row+=ch
+     }
+     lines.push(row)
+   }
+   return lines
+ }
+ const font=(data.font===4?'italic ':'')+weight+' 59px '+family
+ const metrics=surface(1,1)
+ metrics.font=font
+ const lines=data.body.trim()?wrap(metrics,data.body.trim().replace(/\n{4,}/g,'\n\n\n'),1500):[]
+ const scale=Math.min(1,1600/src.width,1600/src.height)
+ const w=Math.round(src.width*scale),h=Math.round(src.height*scale)
+ const total=780+lines.length*98+h
+ if(total>15000)throw Error('信纸太长，请减少换行后再保存')
+ const ratio=Math.min(1,7550/total)
+ const c=surface(Math.round(1920*ratio),Math.round(total*ratio))
+ c.scale(ratio,ratio)
+ c.fillStyle=base;c.fillRect(0,0,1920,total)
+ c.strokeStyle=accent
+ for(const pad of [40,56]){
+   c.lineWidth=pad===40?4:1.5
+   c.strokeRect(pad,pad,1920-2*pad,total-2*pad)
+ }
+ c.textAlign='center';c.textBaseline='middle'
+ c.fillStyle=accent;c.font='italic 112px Pen, cursive'
+ c.fillText('Merry Christmas',960,186,1500)
+ c.fillStyle=tone;c.font=font;c.textAlign=data.center?'center':'left'
+ const x=data.center?960:192
+ if(data.to.trim())c.fillText(data.to.trim(),x,356,1500)
+ let y=476
+ for(const line of lines){c.fillText(line,x,y,1500);y+=98}
+ c.fillStyle='#fffaf0';c.shadowBlur=26;c.shadowColor='#14162936'
+ c.fillRect(944-w/2,y-16,w+32,h+32)
+ c.shadowBlur=0;c.drawImage(src,960-w/2,y,w,h)
+ c.fillStyle=tone;c.textAlign='right';c.fillText(data.from.trim(),1728,total-175,1500)
+ c.textAlign='center';c.fillStyle=accent;c.font='64px serif';c.fillText('♡',960,total-108)
+ const image=c.canvas.toDataURL('image/png')
+ if(image.length<32)throw Error('图片生成失败，请缩短正文')
+ return image
+}
+async function paperPreview(data,button,back=()=>showLetter(data,true)){
+ button.disabled=true
+ try{
+   const image=await savePaper(data)
+   if(!button.isConnected||!panel.open)return
+   modal('高清信纸','<div class="poster"><img alt="高清信纸"></div><p id="shareNote">长按保存信纸，微信发送时请勾选「原图」。</p><div class="actions"><button class="outline" id="edit">返回</button><button class="gold" id="save">保存信纸</button></div>',false,'sharing')
+   const img=$('.poster img')
+   img.src=image
+   $('#edit').onclick=back
+   setupSave(img,$('#save'),'高清信纸.png')
+ }catch(e){if(button.isConnected)$('.error').textContent=e.message}
+ finally{button.disabled=false}
 }

@@ -38,7 +38,11 @@ const fonts=[
 const example={to:'亲爱的你，',body:'见字如面。\n\n把今晚的星光藏进这棵树里，等你来点亮。愿这个冬天，有人陪你看雪，也有人记得给你留一盏灯。\n\n圣诞快乐！',from:'远方的朋友',font:1,paper:0}
 let incoming=null,draft={to:'',from:'',body:'',font:0,paper:0,bold:false,center:false}
 function remember(key,val){
- try{sessionStorage.setItem('xmas.'+key,JSON.stringify(val))}catch{}
+ try{
+   // Store an unmarked photo only once. Never restore a stale image after quota exhaustion.
+   const saved=val.photo&&val.photo===val.art?{...val,photo:undefined}:val
+   sessionStorage.setItem('xmas.'+key,JSON.stringify(saved))
+ }catch{try{sessionStorage.removeItem('xmas.'+key)}catch{}}
 }
 function recall(key){
  try{return JSON.parse(sessionStorage.getItem('xmas.'+key))}catch{return null}
@@ -114,20 +118,30 @@ function showLetter(data,preview){
  stylePaper(data)
  $('#salute').textContent=data.to;$('.message').textContent=data.body;$('.signature').textContent=data.from
  if(data.art){
-   const photo=new Image()
-   photo.className='letterArt';photo.alt='随信插图';photo.src=data.art
-   $('.message').after(photo)
+   const art=letterPicture(data)
+   $('.message').after(art)
+   if(preview)art.querySelector('small').textContent='扫码看小图，想发高清照片请保存信纸'
    if(!data.body.trim())$('.message').hidden=true
  }
- if(preview){$('#edit').onclick=editor;$('#send').onclick=prepare}
+ if(preview){
+   $('#edit').onclick=editor;$('#send').onclick=prepare
+   if(data.art){
+     const save=document.createElement('button')
+     save.className='outline';save.id='savePaper';save.textContent='保存高清信纸'
+     save.onclick=()=>paperPreview(data,save)
+     $('.actions').append(save)
+   }
+ }
  else {
    $('#done').onclick=closePanel
    if(incoming)panel.append(writeButton)
  }
 }
-async function prepare(){
- const data={...draft,scene:tree.scene,song:randomSong()}
- const base=new URL('./?v=letter10&s='+data.song,location.href).href
+function prepare(){
+ return shareCard({...draft,scene:tree.scene,song:randomSong()})
+}
+async function shareCard(data){
+ const base=new URL('./?v=letter11&s='+data.song,location.href).href
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:'
  modal('分享圣诞来信',`<div class="poster"></div>
    <p id="shareNote"></p>
@@ -137,6 +151,13 @@ async function prepare(){
  $('#edit').onclick=editor
  const poster=$('.poster'),save=$('#save'),note=$('#shareNote')
  note.textContent='正在准备贺卡…'
+ if(data.art){
+   const full=document.createElement('button')
+   full.className='paperOption'
+   full.textContent='扫码仅含小图 · 另存高清信纸'
+   full.onclick=()=>paperPreview(data,full,()=>shareCard(data))
+   $('.sharing .actions').after(full)
+ }
  try{
    const picture=data.art?await loadPicture(data.art):null
    if(!poster.isConnected)return
@@ -174,6 +195,7 @@ writeButton.onclick=editor
 $('#envelope').onclick=()=>tree.read(Array.from(incoming?.to||'圣诞快乐').slice(0,7).join(''))
 function init(){
  draft=recall('draft')||draft
+ if(draft.art&&draft.photo===undefined)draft.photo=draft.art
  if(!location.hash)return
  try{
    incoming=readPayload(location.hash)

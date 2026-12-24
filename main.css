@@ -255,7 +255,16 @@ dialog.read>.reply{position:absolute;top:0;right:44px;background:#1b3152}
 #removeArt{margin-left:auto;font-size:14px;color:#ffc7b9}
 .miniArt img,.letterArt{display:block;max-width:100%;margin:12px auto;object-fit:contain;border:4px solid #fff9eb;box-shadow:0 4px 10px #02091835}
 .miniArt img{max-height:115px}
-.letterArt{width:auto;min-width:min(165px,100%);max-height:40dvh;margin:16px auto 20px}
+.artFrame{display:block;margin:16px auto 20px;max-width:100%;width:fit-content;text-align:center}
+.artFrame button{display:block;max-width:100%;cursor:zoom-in;white-space:normal}
+.artFrame .letterArt{width:auto;height:auto;max-height:45dvh;margin:auto}
+.artFrame small{display:block;font-size:14px;line-height:1.5;color:var(--tone);opacity:.78;margin-top:6px}
+dialog.lightbox{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;margin:0;padding:0;background:#040b17f7}
+.lightbox .photoView{height:100%;overflow:auto;display:flex;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom}
+.photoView img{flex:none;margin:auto;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+.photoView.zoomed img{width:auto;height:auto;min-width:150%;max-width:none;max-height:none;cursor:zoom-out}
+.lightbox .closePhoto{position:absolute;right:max(env(safe-area-inset-right),14px);top:max(env(safe-area-inset-top),14px);background:#0b1f38cf}
+.lightbox .closePhoto svg{width:20px;height:20px}
 .sketch{display:grid;place-items:center;background:#0f203a;border:1px solid #f6d79744;padding:10px;border-radius:14px}
 #ink{display:block;max-height:44vh;max-height:44dvh;max-width:100%;height:auto;width:auto;border-radius:5px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pens{justify-content:space-between;margin:17px 1px 13px;gap:7px}
@@ -320,3 +329,10 @@ dialog.read>#musicToggle{position:absolute;left:5px;top:0;width:34px;height:34px
 #listen svg{width:14px;height:14px}
 #listen:not([hidden])+#hint{display:none}
 @media(max-height:520px){#listen{min-height:34px;font-size:14px}}
+
+dialog.read .actions:has(#savePaper){flex-wrap:wrap;gap:8px}
+dialog.read .actions #savePaper{flex-basis:100%;font-size:16px}
+
+.sharing .paperOption{display:flex;color:var(--gold);font-size:15px;margin:12px auto 0;text-decoration:underline;text-underline-offset:4px}
+.sharing.enlarged .paperOption{display:none}
+.sharing:has(.paperOption):not(.enlarged) .poster img{max-height:clamp(200px,calc(89dvh - 322px),535px)}
