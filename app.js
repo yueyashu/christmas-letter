@@ -146,20 +146,30 @@ function prepare(){
  if(link.length>1300)$('.error').textContent='这封信较长，建议发送原图并附上链接。'
  const img=new Image();img.alt='圣诞来信二维码贺卡';$('.poster').append(img)
  const save=$('#save')
- Promise.all(['Vibes','Card','Common','Xiaolai'].map((font,i)=>{
+ // A slow font download should never block saving a perfectly scannable card.
+ const fontsReady=Promise.all(['Vibes','Card','Common','Xiaolai'].map((font,i)=>{
    if(!document.fonts||i===3&&document.fonts.check('40px Card,Common',data.to+data.from))return null
    return document.fonts.load('40px '+font,i===0?'Merry Christmas':'圣诞来信'+data.to+data.from)
- })).catch(()=>{}).then(()=>{
+ })).catch(()=>{})
+ const fallback=setTimeout(render,1400)
+ fontsReady.then(()=>{clearTimeout(fallback);render()})
+ function render(){
    if(!img.isConnected)return
-   img.src=drawPoster(link,data,local)
-   save.disabled=false
-   save.onclick=()=>{
-     const a=document.createElement('a')
-     a.href=img.src;a.download='圣诞来信.png'
-     document.body.append(a);a.click();a.remove()
-     $('#shareNote').textContent=local?'仅供本机预览，朋友无法访问。':'如果没有开始下载，请长按上方图片保存或直接转发。'
+   try{
+     img.src=drawPoster(link,data,local)
+     save.disabled=false
+     save.onclick=()=>{
+       const a=document.createElement('a')
+       a.href=img.src;a.download='圣诞来信.png'
+       document.body.append(a);a.click();a.remove()
+       $('#shareNote').textContent=local?'仅供本机预览，朋友无法访问。':'如果没有开始下载，请长按上方图片保存或直接转发。'
+     }
+   }catch{
+     if(!save.disabled)return
+     img.remove();save.remove()
+     $('.error').textContent='图片生成失败，可以复制链接，或缩短正文重试。'
    }
- }).catch(()=>{if(img.isConnected){img.remove();save.remove();$('.error').textContent='图片生成失败，可以复制链接，或缩短正文重试。'}})
+ }
 }
 $('#write').onclick=editor
 $('#envelope').onclick=()=>tree.read(Array.from(incoming?.to||'圣诞快乐').slice(0,7).join(''))
