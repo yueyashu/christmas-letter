@@ -11,7 +11,7 @@ function restoreReply(){
 panel.addEventListener('close',restoreReply)
 function modal(title,html,wide=false,style=''){
  restoreReply()
- panel.classList.remove('read','sharing','gesture-help');panel.classList.toggle('wide',wide)
+ panel.classList.remove('read','sharing','gesture-help','sketching','enlarged');panel.classList.toggle('wide',wide)
  if(style)panel.classList.add(style)
  content.innerHTML='<h2></h2>'+html+'<div role="alert" class="error"></div>'
  $('h2').textContent=title;panel.scrollTop=0
@@ -54,10 +54,22 @@ $('#scene').onclick=()=>{
    b.onclick=()=>{changeScene(i);closePanel()}
  })
 }
-$('#help').onclick=()=>modal('怎么玩',`<p><strong>轻触</strong>点击树身放烟花，再点一次聚回树。左右拖动可以旋转。</p>
+$('#help').onclick=()=>{
+ modal('怎么玩',`<p><strong>轻触</strong>点击树身放烟花，再点一次聚回树。左右拖动可以旋转。</p>
  <p><strong>手势</strong>开启摄像头后，张开手掌放烟花，握拳让粒子聚回树。</p>
  <p><strong>来信</strong>点树旁的信封拆信。写信前可以切换场景，对方打开链接就能看到你选的风景。</p>
- <p><strong>送信</strong>写好信，保存贺卡发给朋友。微信长按识别二维码就能拆信，每个人都能免费制作。</p>`)
+ <p><strong>送信</strong>写好信，保存贺卡发给朋友。微信长按识别二维码就能拆信，每个人都能免费制作。</p>
+ <div class="actions"><button class="outline" id="musicToggle"></button></div>`)
+ const music=$('#soundtrack'),toggle=$('#musicToggle')
+ const update=()=>{toggle.textContent=music.paused?'播放背景音乐':'暂停背景音乐'}
+ update()
+ toggle.onclick=async()=>{
+   if(music.paused){
+     try{await music.play()}catch{notify('请检查媒体音量或网络连接')}
+   }else music.pause()
+   update()
+ }
+}
 $('#gesture').onclick=()=>{
  if(hands.active)return hands.stop()
  modal('手势控制','<p>简易模式下，手掌放在画面中央。张开五指放烟花，握拳聚回圣诞树。完整模型就绪后，左右移动食指还能旋转树。</p><p>摄像头画面只在本机识别。微信无法开启时，可从右上角选择在浏览器打开。</p><p id="loadHands">开启后加载完整模型，首次约 10 MB</p><div class="actions"><button class="gold" id="allow">'+icon('Camera')+'开启摄像头</button></div>',false,'gesture-help')
@@ -66,16 +78,26 @@ $('#gesture').onclick=()=>{
  panel.addEventListener('close',()=>{if(!hands.active)hands.stop()},{once:true})
  $('#allow').onclick=()=>{hands.start();closePanel()}
 }
-// Leave the element sourceless until a shareable recording is supplied.
+function randomSong(){
+ return 1+Math.floor(Math.random()*8)
+}
 function playSoundtrack(track){
  if(!track?.getAttribute('src'))return
- const triggers=['WeixinJSBridgeReady','click','touchend','keydown']
+ const triggers=['WeixinJSBridgeReady','click','touchend','keydown','pointerup']
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ track.muted=false
+ const hint=$('#hint'),original=hint.textContent
+ const prompt='轻触画面听音乐  ·  点信封拆信'
+ let started=false
  function disarm(){
+   if(hint.textContent===prompt)hint.textContent=original
+   started=true
    for(const event of triggers)document.removeEventListener(event,attempt,true)
  }
  function attempt(){
-   if(document.hidden)return
+   if(started||document.hidden)return
    track.play().then(disarm,err=>{
+     if(!started&&err.name==='NotAllowedError'&&hint.textContent===original)hint.textContent=prompt
      if(err.name!=='NotAllowedError'&&err.name!=='AbortError')disarm()
    })
  }
@@ -83,7 +105,12 @@ function playSoundtrack(track){
  if(document.hidden)document.addEventListener('visibilitychange',attempt,{once:true})
  else attempt()
 }
-playSoundtrack($('#soundtrack'))
+function startMusic(){
+ const track=$('#soundtrack')
+ const song=incoming?.song||randomSong()
+ track.src='./song-0'+song+'.m4a'
+ playSoundtrack(track)
+}
 function stylePaper(p){
  const el=$('.paper'),[,base,tone,accent]=papers[p.paper]
  for(const [name,val] of Object.entries({base,tone,accent}))el.style.setProperty('--'+name,val)
@@ -91,6 +118,7 @@ function stylePaper(p){
 }
 function editor(){
  modal('写一封信',`<div class="paper"><input aria-label="收信人" maxlength="24" id="to" placeholder="亲爱的…"><textarea id="body" aria-label="正文" maxlength="1000" placeholder="把想对 Ta 说的话写在这里…"></textarea><input id="from" class="signature" maxlength="24" aria-label="署名" placeholder="你的署名"></div>
+ ${artControls()}
  <div class="palette">${papers.map(([name,color])=>'<button type="button" title="'+name+'" aria-label="'+name+'" class="swatch" style="background:'+color+'"></button>').join('')}<span id="paperName"></span></div>
  <div class="format"><select aria-label="字体" id="font">${fonts.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select>
  <button id="bold" class="circle" aria-label="加粗">${icon('Bold')}</button><button class="circle" id="center" aria-label="居中">${icon('AlignCenter')}</button><small id="counter" class="muted"></small></div>
@@ -109,8 +137,9 @@ function editor(){
  }
  for(const field of ['bold','center'])$('#'+field).onclick=()=>{draft[field]=!draft[field];update()}
  document.querySelectorAll('.swatch').forEach((el,i)=>el.onclick=()=>{draft.paper=i;update()})
+ setupArt(draft,()=>remember('draft',draft),editor)
  update()
- function validate(fn){if(!draft.body.trim()){$('.error').textContent='请写下信的正文';$('#body').focus();return}fn()}
+ function validate(fn){if(!draft.body.trim()&&!draft.art){$('.error').textContent='请写下祝福，或添加照片和涂鸦';$('#body').focus();return}fn()}
  $('#preview').onclick=()=>validate(()=>showLetter(draft,true))
  $('#next').onclick=()=>validate(prepare)
 }
@@ -125,54 +154,67 @@ function showLetter(data,preview){
  $('.paper').append(heart)
  stylePaper(data)
  $('#salute').textContent=data.to;$('.message').textContent=data.body;$('.signature').textContent=data.from
+ if(data.art){
+   const photo=new Image()
+   photo.className='letterArt';photo.alt='随信插图';photo.src=data.art
+   $('.message').after(photo)
+   if(!data.body.trim())$('.message').hidden=true
+ }
  if(preview){$('#edit').onclick=editor;$('#send').onclick=prepare}
  else {
    $('#done').onclick=closePanel
    if(incoming)panel.append(writeButton)
  }
 }
-function prepare(){
- const data={...draft,scene:tree.scene}
+async function prepare(){
+ const data={...draft,scene:tree.scene,song:randomSong()}
  const base=new URL('./',location.href).href
- const link=letterURL(data,base)
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:'
- const tooLong=link.length>2900
- modal('分享圣诞来信',`<div class="poster"></div><p id="shareNote"></p>
+ modal('分享圣诞来信',`<div class="poster"></div>
+   ${data.art?'<label class="cover"><input type="checkbox" id="cover" checked>封面展示清晰插图 · 信内为压缩小图</label>':''}
+   <p id="shareNote"></p>
    <input class="full" id="link" aria-label="来信链接" readonly>
-   <div class="actions"><button class="outline" id="edit">修改</button><button id="copy" class="outline">复制链接</button>
-   ${tooLong?'':'<button class="gold" id="save" disabled>保存贺卡</button>'}</div>`)
- panel.classList.add('sharing')
+   <div class="actions"><button class="outline" id="edit">修改</button><button id="copy" class="outline" disabled>复制链接</button>
+   <button class="gold" id="save" disabled>保存贺卡</button></div>`,false,'sharing')
  $('#edit').onclick=editor
- $('#link').value=link
- $('#copy').onclick=e=>copy(link,e.currentTarget)
- $('#shareNote').textContent=local?'这是本机预览，朋友无法访问。请从正式网址制作贺卡。':'把图片发到微信，朋友长按识别二维码就能读信。拿到图片或链接的人都可以阅读。'
- if(tooLong){$('.error').textContent='这封信超出单个二维码的容量，可复制完整链接或缩短正文再生成贺卡。';return}
- if(link.length>1300)$('.error').textContent='这封信较长，建议发送原图并附上链接。'
- const img=new Image();img.alt='圣诞来信二维码贺卡';$('.poster').append(img)
- const save=$('#save')
- // A slow font download should never block saving a perfectly scannable card.
- const fontsReady=Promise.all(['Vibes','Card','Common','Xiaolai'].map((font,i)=>{
-   if(!document.fonts||i===3&&document.fonts.check('40px Card,Common',data.to+data.from))return null
-   return document.fonts.load('40px '+font,i===0?'Merry Christmas':'圣诞来信'+data.to+data.from)
- })).catch(()=>{})
- const fallback=setTimeout(render,1400)
- fontsReady.then(()=>{clearTimeout(fallback);render()})
- function render(){
-   if(!img.isConnected)return
-   try{
-     img.src=drawPoster(link,data,local)
-     save.disabled=false
-     save.onclick=()=>{
-       const a=document.createElement('a')
-       a.href=img.src;a.download='圣诞来信.png'
-       document.body.append(a);a.click();a.remove()
-       $('#shareNote').textContent=local?'仅供本机预览，朋友无法访问。':'如果没有开始下载，请长按上方图片保存或直接转发。'
-     }
-   }catch{
-     if(!save.disabled)return
-     img.remove();save.remove()
-     $('.error').textContent='图片生成失败，可以复制链接，或缩短正文重试。'
+ const poster=$('.poster'),save=$('#save'),note=$('#shareNote')
+ note.textContent='正在准备贺卡…'
+ try{
+   const picture=data.art?await loadPicture(data.art):null
+   if(!poster.isConnected)return
+   const link=illustratedLink(data,base,picture)
+   if(!link||link.length>7000)throw Error('请缩短正文，或换一张简单的图片')
+   readPayload(new URL(link).hash)
+   $('#link').value=link
+   $('#copy').disabled=false
+   $('#copy').onclick=e=>copy(link,e.currentTarget)
+   if(link.length>2900){
+     save.hidden=true
+     if($('.cover'))$('.cover').hidden=true
+     note.textContent='图片和正文超出一张二维码的容量，可复制链接或缩短正文。'
+     return
    }
+   const fonts=['Vibes','Card','Common','Xiaolai'].map((font,i)=>{
+     if(!document.fonts||i===3&&document.fonts.check('40px Card,Common',data.to+data.from))return null
+     return document.fonts.load('40px '+font,i===0?'Merry Christmas':'圣诞来信'+data.to+data.from)
+   })
+   await Promise.race([Promise.all(fonts).catch(()=>{}),new Promise(ok=>setTimeout(ok,1200))])
+   if(!poster.isConnected)return
+   const img=new Image();img.alt='圣诞来信二维码贺卡';poster.append(img)
+   note.textContent=local?'仅供本机预览，转发请用正式网址制作。':
+     /MicroMessenger/i.test(navigator.userAgent)?'长按图片保存到相册，发送时请勾选原图。':
+     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1?'在分享菜单选择「存储图像」，也可长按贺卡保存。':'点击图片放大，发给朋友时请选择原图。'
+   function render(){
+     img.src=drawPoster(link,data,local,$('#cover')?.checked?picture:null)
+     setupSave(img,save)
+   }
+   if(picture)$('#cover').onchange=render
+   render()
+ }catch(e){
+   if(!poster.isConnected)return
+   note.textContent=''
+   save.hidden=true
+   $('.error').textContent='贺卡生成失败，请修改后重试。'+e.message
  }
 }
 writeButton.onclick=editor
@@ -197,3 +239,4 @@ function init(){
 }
 addEventListener('hashchange',()=>location.reload())
 init()
+startMusic()
